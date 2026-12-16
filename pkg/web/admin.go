@@ -245,21 +245,36 @@ func (s *Server) applicationGenerateCertificate(w http.ResponseWriter, r *http.R
 		redirectWithError(w, r, "/admin/applications/"+id, errors.New("test center code is required before generating a license"))
 		return
 	}
-	input := app.CertificateInputForApplication(application, s.nowInAppTimezone())
-	if _, err := s.store.CertificateBySlug(r.Context(), input.Slug); err == nil {
-		redirectWithSuccess(w, r, "/admin/applications/"+id, "License already generated")
-		return
-	} else if !store.IsNotFound(err) {
-		redirectWithError(w, r, "/admin/applications/"+id, err)
-		return
+	certificate, err := s.store.CertificateByApplicationID(r.Context(), id)
+	if store.IsNotFound(err) {
+		certificate, err = s.store.AdoptLegacyCertificate(r.Context(), id)
 	}
-	certificate, err := s.store.UpsertCertificate(r.Context(), input)
-	if err != nil {
+	switch {
+	case err == nil:
+		if !app.CertificateOutdated(application, certificate) {
+			redirectWithSuccess(w, r, "/admin/applications/"+id, "License already generated")
+			return
+		}
+		institution := strings.TrimSpace(application.InstitutionName)
+		code := strings.TrimSpace(application.CEEBCode)
+		if _, err := s.store.UpdateCertificateDetails(r.Context(), certificate.ID, institution, code); err != nil {
+			redirectWithError(w, r, "/admin/applications/"+id, err)
+			return
+		}
+		_ = s.store.LogActivity(r.Context(), user.ID, "update", "certificate", certificate.ID, "Updated license for "+institution)
+		redirectWithSuccess(w, r, "/admin/applications/"+id, "License updated")
+	case store.IsNotFound(err):
+		input := app.CertificateInputForApplication(application, s.nowInAppTimezone())
+		created, err := s.store.CreateCertificate(r.Context(), input)
+		if err != nil {
+			redirectWithError(w, r, "/admin/applications/"+id, err)
+			return
+		}
+		_ = s.store.LogActivity(r.Context(), user.ID, "create", "certificate", created.ID, "Generated license for "+application.InstitutionName)
+		redirectWithSuccess(w, r, "/admin/applications/"+id, "License generated")
+	default:
 		redirectWithError(w, r, "/admin/applications/"+id, err)
-		return
 	}
-	_ = s.store.LogActivity(r.Context(), user.ID, "create", "certificate", certificate.ID, "Generated license for "+application.InstitutionName)
-	redirectWithSuccess(w, r, "/admin/applications/"+id, "License generated")
 }
 
 func (s *Server) applicationDelete(w http.ResponseWriter, r *http.Request) {
@@ -586,49 +601,42 @@ func (s *Server) nowInAppTimezone() time.Time {
 }
 
 func (s *Server) attachApplicationCertificate(ctx context.Context, application *app.TestCenterApplication) error {
-	if application == nil || application.ID == "" || application.Stage != "in_test_center_list" || strings.TrimSpace(application.CEEBCode) == "" {
+	if application == nil || application.ID == "" {
 		return nil
 	}
-	input := app.CertificateInputForApplication(*application, time.Now())
-	certificate, err := s.store.CertificateBySlug(ctx, input.Slug)
+	certificate, err := s.store.CertificateByApplicationID(ctx, application.ID)
 	if err != nil {
 		if store.IsNotFound(err) {
 			return nil
 		}
 		return err
 	}
-	application.CertificateID = certificate.ID
-	application.CertificateSlug = certificate.Slug
-	application.VerificationID = certificate.VerificationID
+	setApplicationCertificate(application, certificate)
 	return nil
 }
 
 func (s *Server) attachApplicationCertificates(ctx context.Context, applications []app.TestCenterApplication) error {
-	slugIndexes := map[string][]int{}
-	slugs := []string{}
-	seen := map[string]bool{}
-	for i := range applications {
-		application := &applications[i]
-		if application.ID == "" || application.Stage != "in_test_center_list" || strings.TrimSpace(application.CEEBCode) == "" {
-			continue
+	ids := make([]string, 0, len(applications))
+	for _, application := range applications {
+		if application.ID != "" {
+			ids = append(ids, application.ID)
 		}
-		input := app.CertificateInputForApplication(*application, time.Now())
-		if !seen[input.Slug] {
-			slugs = append(slugs, input.Slug)
-			seen[input.Slug] = true
-		}
-		slugIndexes[input.Slug] = append(slugIndexes[input.Slug], i)
 	}
-	certificates, err := s.store.CertificatesBySlugs(ctx, slugs)
+	certificates, err := s.store.CertificatesByApplicationIDs(ctx, ids)
 	if err != nil {
 		return err
 	}
-	for slug, certificate := range certificates {
-		for _, index := range slugIndexes[slug] {
-			applications[index].CertificateID = certificate.ID
-			applications[index].CertificateSlug = certificate.Slug
-			applications[index].VerificationID = certificate.VerificationID
+	for i := range applications {
+		if certificate, ok := certificates[applications[i].ID]; ok {
+			setApplicationCertificate(&applications[i], certificate)
 		}
 	}
 	return nil
+}
+
+func setApplicationCertificate(application *app.TestCenterApplication, certificate app.Certificate) {
+	application.CertificateID = certificate.ID
+	application.CertificateSlug = certificate.Slug
+	application.VerificationID = certificate.VerificationID
+	application.CertificateOutdated = app.CertificateOutdated(*application, certificate)
 }

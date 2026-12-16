@@ -96,3 +96,51 @@ func TestCertificateInputForApplication(t *testing.T) {
 		t.Fatalf("TestCenterCodeFromVerificationID = %q", got)
 	}
 }
+
+func TestCertificateInputForApplicationLinksTheApplication(t *testing.T) {
+	input := CertificateInputForApplication(TestCenterApplication{
+		ID:              "8f3bd10a-1111-2222-3333-444444444444",
+		InstitutionName: "Oriental University in Tashkent",
+		CEEBCode:        " 43425 ",
+	}, time.Date(2026, 6, 2, 12, 0, 0, 0, time.UTC))
+	if input.ApplicationID != "8f3bd10a-1111-2222-3333-444444444444" {
+		t.Fatalf("ApplicationID = %q", input.ApplicationID)
+	}
+	if input.TestCenterCode != "43425" {
+		t.Fatalf("TestCenterCode = %q", input.TestCenterCode)
+	}
+}
+
+func TestCertificateSlugKeepsOnlySafeCharactersOfTheCode(t *testing.T) {
+	input := CertificateInputForApplication(TestCenterApplication{
+		ID:              "0f7197c3-1111-2222-3333-444444444444",
+		InstitutionName: "Slash School",
+		CEEBCode:        "77777 / 88888",
+	}, time.Date(2026, 6, 2, 12, 0, 0, 0, time.UTC))
+	if input.Slug != "slash-school-sat-center-77777-88888-0f7197c3" {
+		t.Fatalf("Slug = %q", input.Slug)
+	}
+}
+
+func TestCertificateOutdated(t *testing.T) {
+	certificate := Certificate{Institution: "Sunrise School", TestCenterCode: "12345"}
+	tests := []struct {
+		name        string
+		institution string
+		code        string
+		want        bool
+	}{
+		{"same details", "Sunrise School", "12345", false},
+		{"same details with spaces", " Sunrise School ", "12345 ", false},
+		{"school renamed", "Sunrise International School", "12345", true},
+		{"code corrected", "Sunrise School", "12346", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			application := TestCenterApplication{InstitutionName: tt.institution, CEEBCode: tt.code}
+			if got := CertificateOutdated(application, certificate); got != tt.want {
+				t.Fatalf("CertificateOutdated = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
