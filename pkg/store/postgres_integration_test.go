@@ -239,4 +239,33 @@ func TestCertificateLinkIntegration(t *testing.T) {
 	if _, err := st.CertificateBySlug(ctx, legacyInput.Slug); err != nil {
 		t.Fatalf("public page gone after the application was deleted: %v", err)
 	}
+
+	// The school entered again with the same code gets that certificate back
+	// instead of a clash with "another school".
+	recreated := newApplication("Legacy School Again "+suffix, code[:5]+"y")
+	if _, err := st.AdoptLegacyCertificate(ctx, recreated.ID); !IsNotFound(err) {
+		t.Fatalf("the address match should not reach the deleted school's certificate, got %v", err)
+	}
+	reused, err := st.AdoptOrphanedCertificate(ctx, recreated.ID, code[:5]+"y")
+	if err != nil {
+		t.Fatalf("deleted school's certificate not reused: %v", err)
+	}
+	if reused.Slug != legacyInput.Slug || reused.ApplicationID != recreated.ID {
+		t.Fatalf("reused = (%q, %q), want (%q, %q)", reused.Slug, reused.ApplicationID, legacyInput.Slug, recreated.ID)
+	}
+
+	// An unlinked certificate whose school still exists is never handed to
+	// another school with the same code.
+	keeper := newApplication("Keeper School "+suffix, code[:5]+"z")
+	keeperInput := app.CertificateInputForApplication(keeper, issuedAt)
+	if _, err := db.ExecContext(ctx, `
+		INSERT INTO certificates (slug, institution, designation, sat_administration_date, college_board_screenshot, verification_id, issue_date)
+		VALUES ($1, $2, $3, $4, '', $5, $6)
+	`, keeperInput.Slug, keeperInput.Institution, keeperInput.Designation, keeperInput.SATAdministrationDate, keeperInput.VerificationID, keeperInput.IssueDate); err != nil {
+		t.Fatal(err)
+	}
+	lookalike := newApplication("Lookalike School "+suffix, code[:5]+"z")
+	if _, err := st.AdoptOrphanedCertificate(ctx, lookalike.ID, code[:5]+"z"); !IsNotFound(err) {
+		t.Fatalf("another school's certificate was handed over: %v", err)
+	}
 }

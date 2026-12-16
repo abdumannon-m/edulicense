@@ -249,6 +249,10 @@ func (s *Server) applicationGenerateCertificate(w http.ResponseWriter, r *http.R
 	if store.IsNotFound(err) {
 		certificate, err = s.store.AdoptLegacyCertificate(r.Context(), id)
 	}
+	if store.IsNotFound(err) {
+		// The school may have been deleted and entered again with the same code.
+		certificate, err = s.store.AdoptOrphanedCertificate(r.Context(), id, strings.TrimSpace(application.CEEBCode))
+	}
 	switch {
 	case err == nil:
 		if !app.CertificateOutdated(application, certificate) {

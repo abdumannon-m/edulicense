@@ -21,6 +21,7 @@ type certificateStore struct {
 	application app.TestCenterApplication
 	linked      map[string]app.Certificate // by application ID
 	legacy      *app.Certificate           // an old license with no link yet
+	orphan      *app.Certificate           // a license whose application was deleted
 	created     []app.CertificateInput
 	updatedID   string
 	updatedName string
@@ -45,6 +46,17 @@ func (s *certificateStore) AdoptLegacyCertificate(ctx context.Context, applicati
 	certificate := *s.legacy
 	certificate.ApplicationID = applicationID
 	s.legacy = nil
+	s.linked[applicationID] = certificate
+	return certificate, nil
+}
+
+func (s *certificateStore) AdoptOrphanedCertificate(ctx context.Context, applicationID, testCenterCode string) (app.Certificate, error) {
+	if s.orphan == nil || s.orphan.TestCenterCode != testCenterCode {
+		return app.Certificate{}, pgx.ErrNoRows
+	}
+	certificate := *s.orphan
+	certificate.ApplicationID = applicationID
+	s.orphan = nil
 	s.linked[applicationID] = certificate
 	return certificate, nil
 }
@@ -201,5 +213,25 @@ func TestAdminFindsTheLicenseAfterRenameAndFlagsIt(t *testing.T) {
 	}
 	if !application.CertificateOutdated {
 		t.Error("CertificateOutdated = false, want true after the rename")
+	}
+}
+
+func TestGenerateLicenseForARecreatedSchoolReusesItsOldLicense(t *testing.T) {
+	store := &certificateStore{
+		application: listedApplication("Gorizont Modern School", "45414"),
+		linked:      map[string]app.Certificate{},
+		orphan:      &app.Certificate{ID: "cert-gorizont", Slug: "gorizont-school-sat-center-45414-1a2b3c4d", Institution: "Gorizont school", TestCenterCode: "45414"},
+	}
+
+	location := generateLicense(t, store)
+
+	if len(store.created) != 0 {
+		t.Fatalf("licenses created = %d, want 0: the deleted application's license should be reused", len(store.created))
+	}
+	if store.updatedID != "cert-gorizont" || store.updatedName != "Gorizont Modern School" {
+		t.Errorf("update = (%q, %q), want the old license with the new name", store.updatedID, store.updatedName)
+	}
+	if !strings.Contains(location, "success=License updated") {
+		t.Errorf("redirect = %q", location)
 	}
 }

@@ -193,6 +193,31 @@ func (s *Postgres) AdoptLegacyCertificate(ctx context.Context, applicationID str
 	return scanCertificate(row)
 }
 
+// AdoptOrphanedCertificate links the newest unlinked certificate with this
+// test center code whose own application was deleted, so a school entered
+// again keeps its certificate (and its printed address and QR code) instead
+// of clashing with it. Certificates whose application still exists are never
+// handed over. It returns pgx.ErrNoRows when there is none.
+func (s *Postgres) AdoptOrphanedCertificate(ctx context.Context, applicationID, testCenterCode string) (app.Certificate, error) {
+	row := s.pool.QueryRow(ctx, `
+		UPDATE certificates
+		SET application_id = $1::uuid, updated_at = now()
+		WHERE id = (
+			SELECT c.id FROM certificates c
+			WHERE c.application_id IS NULL
+				AND $2 <> ''
+				AND coalesce(nullif(c.test_center_code, ''), substring(c.verification_id FROM '^EL-SAT-(.*)-[0-9]{4}$')) = $2
+				AND NOT EXISTS (
+					SELECT 1 FROM test_center_applications a
+					WHERE c.slug LIKE ('%-sat-center-%-' || split_part(a.id::text, '-', 1))
+				)
+			ORDER BY c.created_at DESC, c.id DESC
+			LIMIT 1
+		)
+		RETURNING `+certificateColumns, applicationID, testCenterCode)
+	return scanCertificate(row)
+}
+
 func (s *Postgres) CreateCertificate(ctx context.Context, input app.CertificateInput) (app.Certificate, error) {
 	row := s.pool.QueryRow(ctx, `
 		INSERT INTO certificates (
