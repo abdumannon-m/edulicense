@@ -41,6 +41,7 @@ type Store interface {
 	CertificateByApplicationID(ctx context.Context, applicationID string) (app.Certificate, error)
 	CertificatesByApplicationIDs(ctx context.Context, applicationIDs []string) (map[string]app.Certificate, error)
 	AdoptLegacyCertificate(ctx context.Context, applicationID string) (app.Certificate, error)
+	AdoptOrphanedCertificate(ctx context.Context, applicationID, testCenterCode string) (app.Certificate, error)
 	CreateCertificate(ctx context.Context, input app.CertificateInput) (app.Certificate, error)
 	UpdateCertificateDetails(ctx context.Context, id, institution, testCenterCode string) (app.Certificate, error)
 }
