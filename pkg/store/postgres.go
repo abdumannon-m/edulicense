@@ -12,6 +12,7 @@ import (
 	"edu-license/pkg/app"
 	"edu-license/pkg/auth"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -138,27 +139,27 @@ func (s *Postgres) ListUsersByRoles(ctx context.Context, roles ...app.Role) ([]a
 	return users, rows.Err()
 }
 
+const certificateColumns = `id::text, slug, coalesce(application_id::text, ''), institution, designation,
+	sat_administration_date, college_board_screenshot, verification_id, issue_date, test_center_code`
+
 func (s *Postgres) CertificateBySlug(ctx context.Context, slug string) (app.Certificate, error) {
-	row := s.pool.QueryRow(ctx, `
-		SELECT id::text, slug, institution, designation, sat_administration_date,
-			college_board_screenshot, verification_id, issue_date
-		FROM certificates
-		WHERE slug = $1
-	`, slug)
+	row := s.pool.QueryRow(ctx, `SELECT `+certificateColumns+` FROM certificates WHERE slug = $1`, slug)
 	return scanCertificate(row)
 }
 
-func (s *Postgres) CertificatesBySlugs(ctx context.Context, slugs []string) (map[string]app.Certificate, error) {
-	out := make(map[string]app.Certificate, len(slugs))
-	if len(slugs) == 0 {
+func (s *Postgres) CertificateByApplicationID(ctx context.Context, applicationID string) (app.Certificate, error) {
+	row := s.pool.QueryRow(ctx, `SELECT `+certificateColumns+` FROM certificates WHERE application_id = $1::uuid`, applicationID)
+	return scanCertificate(row)
+}
+
+// CertificatesByApplicationIDs returns the certificates of the given
+// applications, keyed by application ID.
+func (s *Postgres) CertificatesByApplicationIDs(ctx context.Context, applicationIDs []string) (map[string]app.Certificate, error) {
+	out := make(map[string]app.Certificate, len(applicationIDs))
+	if len(applicationIDs) == 0 {
 		return out, nil
 	}
-	rows, err := s.pool.Query(ctx, `
-		SELECT id::text, slug, institution, designation, sat_administration_date,
-			college_board_screenshot, verification_id, issue_date
-		FROM certificates
-		WHERE slug = ANY($1)
-	`, slugs)
+	rows, err := s.pool.Query(ctx, `SELECT `+certificateColumns+` FROM certificates WHERE application_id = ANY($1::uuid[])`, applicationIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -168,27 +169,70 @@ func (s *Postgres) CertificatesBySlugs(ctx context.Context, slugs []string) (map
 		if err != nil {
 			return nil, err
 		}
-		out[certificate.Slug] = certificate
+		out[certificate.ApplicationID] = certificate
 	}
 	return out, rows.Err()
 }
 
-func (s *Postgres) UpsertCertificate(ctx context.Context, input app.CertificateInput) (app.Certificate, error) {
+// AdoptLegacyCertificate links the newest unlinked certificate whose address
+// was built for this application (it ends in the first block of the
+// application ID). Certificates issued before the link existed are found this
+// way. It returns pgx.ErrNoRows when there is none.
+func (s *Postgres) AdoptLegacyCertificate(ctx context.Context, applicationID string) (app.Certificate, error) {
+	row := s.pool.QueryRow(ctx, `
+		UPDATE certificates
+		SET application_id = $1::uuid, updated_at = now()
+		WHERE id = (
+			SELECT id FROM certificates
+			WHERE application_id IS NULL
+				AND slug LIKE ('%-sat-center-%-' || split_part($1::text, '-', 1))
+			ORDER BY created_at DESC, id DESC
+			LIMIT 1
+		)
+		RETURNING `+certificateColumns, applicationID)
+	return scanCertificate(row)
+}
+
+func (s *Postgres) CreateCertificate(ctx context.Context, input app.CertificateInput) (app.Certificate, error) {
 	row := s.pool.QueryRow(ctx, `
 		INSERT INTO certificates (
-			slug, institution, designation, sat_administration_date,
-			college_board_screenshot, verification_id, issue_date
+			application_id, slug, institution, designation, sat_administration_date,
+			college_board_screenshot, verification_id, issue_date, test_center_code
 		) VALUES (
-			$1, $2, $3, $4,
-			$5, $6, $7
+			nullif($1, '')::uuid, $2, $3, $4, $5,
+			$6, $7, $8, $9
 		)
-		ON CONFLICT (slug) DO UPDATE
-		SET updated_at = certificates.updated_at
-		RETURNING id::text, slug, institution, designation, sat_administration_date,
-			college_board_screenshot, verification_id, issue_date
-	`, input.Slug, input.Institution, input.Designation, input.SATAdministrationDate,
-		input.CollegeBoardScreenshot, input.VerificationID, input.IssueDate)
+		RETURNING `+certificateColumns,
+		input.ApplicationID, input.Slug, input.Institution, input.Designation, input.SATAdministrationDate,
+		input.CollegeBoardScreenshot, input.VerificationID, input.IssueDate, input.TestCenterCode)
+	certificate, err := scanCertificate(row)
+	if err != nil {
+		return app.Certificate{}, certificateUniqueError(err, input.TestCenterCode)
+	}
+	return certificate, nil
+}
+
+// UpdateCertificateDetails corrects the school name and test center code a
+// certificate shows. Its address and certificate number stay the same, so
+// printed copies and QR codes keep working.
+func (s *Postgres) UpdateCertificateDetails(ctx context.Context, id, institution, testCenterCode string) (app.Certificate, error) {
+	row := s.pool.QueryRow(ctx, `
+		UPDATE certificates
+		SET institution = $2, test_center_code = $3, updated_at = now()
+		WHERE id = $1::uuid
+		RETURNING `+certificateColumns, id, institution, testCenterCode)
 	return scanCertificate(row)
+}
+
+func certificateUniqueError(err error, testCenterCode string) error {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23505" {
+		return err
+	}
+	if pgErr.ConstraintName == "certificates_verification_id_key" {
+		return fmt.Errorf("Test center code %s is already on another school's certificate this year. Check the code on this application.", testCenterCode)
+	}
+	return errors.New("This school already has a certificate. Refresh the page to see it.")
 }
 
 func (s *Postgres) ListApplications(ctx context.Context, stage, adminID, location string) ([]app.TestCenterApplication, error) {
@@ -732,16 +776,21 @@ func scanCertificate(row pgx.Row) (app.Certificate, error) {
 	if err := row.Scan(
 		&cert.ID,
 		&cert.Slug,
+		&cert.ApplicationID,
 		&cert.Institution,
 		&cert.Designation,
 		&cert.SATAdministrationDate,
 		&cert.CollegeBoardScreenshot,
 		&cert.VerificationID,
 		&cert.IssueDate,
+		&cert.TestCenterCode,
 	); err != nil {
 		return app.Certificate{}, err
 	}
-	cert.TestCenterCode = app.TestCenterCodeFromVerificationID(cert.VerificationID)
+	if cert.TestCenterCode == "" {
+		// Certificates saved before the code had its own column.
+		cert.TestCenterCode = app.TestCenterCodeFromVerificationID(cert.VerificationID)
+	}
 	cert.CountryRegion = "Uzbekistan"
 	return cert, nil
 }

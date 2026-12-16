@@ -29,6 +29,7 @@ type User struct {
 type Certificate struct {
 	ID                     string
 	Slug                   string
+	ApplicationID          string
 	Institution            string
 	Designation            string
 	SATAdministrationDate  string
@@ -82,8 +83,11 @@ type TestCenterApplication struct {
 	CertificateID     string
 	CertificateSlug   string
 	VerificationID    string
-	Documents         []ApplicationDocument
-	Reminders         []Reminder
+	// CertificateOutdated is true when the school's name or code changed
+	// after its certificate was issued.
+	CertificateOutdated bool
+	Documents           []ApplicationDocument
+	Reminders           []Reminder
 }
 
 type ApplicationDocument struct {
@@ -174,6 +178,7 @@ type DocumentInput struct {
 }
 
 type CertificateInput struct {
+	ApplicationID          string
 	Slug                   string
 	Institution            string
 	Designation            string
@@ -333,6 +338,7 @@ func CertificateInputForApplication(application TestCenterApplication, issuedAt 
 		verificationID = fmt.Sprintf("EL-SAT-%s-%s", strings.ToUpper(shortID), year)
 	}
 	return CertificateInput{
+		ApplicationID:          application.ID,
 		Slug:                   certificateSlug(application.InstitutionName, code, shortID),
 		Institution:            application.InstitutionName,
 		Designation:            "SAT Test Center Listing Verification",
@@ -353,10 +359,17 @@ func TestCenterCodeFromVerificationID(verificationID string) string {
 	return ""
 }
 
+// CertificateOutdated reports whether the application's name or code differs
+// from what its certificate shows.
+func CertificateOutdated(application TestCenterApplication, certificate Certificate) bool {
+	return strings.TrimSpace(application.InstitutionName) != strings.TrimSpace(certificate.Institution) ||
+		strings.TrimSpace(application.CEEBCode) != strings.TrimSpace(certificate.TestCenterCode)
+}
+
 func certificateSlug(institution, code, shortID string) string {
 	parts := []string{slugify(institution), "sat-center"}
-	if code != "" {
-		parts = append(parts, strings.ToLower(code))
+	if code := slugPart(code); code != "" {
+		parts = append(parts, code)
 	}
 	if shortID != "" {
 		parts = append(parts, strings.ToLower(shortID))
@@ -365,6 +378,14 @@ func certificateSlug(institution, code, shortID string) string {
 }
 
 func slugify(value string) string {
+	if out := slugPart(value); out != "" {
+		return out
+	}
+	return "certificate"
+}
+
+// slugPart keeps lowercase letters and digits, joining words with single dashes.
+func slugPart(value string) string {
 	value = strings.ToLower(strings.TrimSpace(value))
 	var builder strings.Builder
 	lastDash := false
@@ -380,11 +401,7 @@ func slugify(value string) string {
 			}
 		}
 	}
-	out := strings.Trim(builder.String(), "-")
-	if out == "" {
-		return "certificate"
-	}
-	return out
+	return strings.Trim(builder.String(), "-")
 }
 
 func shortIdentifier(id string) string {

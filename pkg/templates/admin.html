@@ -432,6 +432,15 @@
 								<p class="muted">A public verification page with a QR code, issued once the school is on the test center list.</p>
 								{{if .Application.CertificateSlug}}
 									<a class="btn" href="/verify/{{.Application.CertificateSlug}}" target="_blank" rel="noopener">View certificate</a>
+									{{if .Application.CertificateOutdated}}
+										<p class="field__hint">The school's name or CEEB code changed after this certificate was issued. Updating it keeps the same address and QR code.</p>
+										{{if and (eq .Application.Stage "in_test_center_list") .Application.CEEBCode}}
+										<form method="post" action="/admin/applications/{{.Application.ID}}/certificate">
+											<input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+											<button class="btn btn--solid" type="submit">Update certificate</button>
+										</form>
+										{{end}}
+									{{end}}
 								{{else if eq .Application.Stage "in_test_center_list"}}
 									<form method="post" action="/admin/applications/{{.Application.ID}}/certificate">
 										<input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
