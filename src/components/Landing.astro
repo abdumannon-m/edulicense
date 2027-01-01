@@ -141,6 +141,7 @@ const progress = Math.round((doneSteps / m.roadmap.steps.length) * 100);
 							) : (
 								<img src={partner.logo} alt={partner.name} loading="lazy" decoding="async" />
 							)}
+							<span class="logo__name" aria-hidden="true">{partner.name}</span>
 						</li>
 					))}
 				</ul>
