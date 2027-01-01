@@ -79,4 +79,47 @@ export const PARTNERS: Partner[] = [
 		// top and bottom margins.
 		logo: '/partners/british-school-of-tashkent.png',
 	},
+	{
+		name: 'Zamin Maktabi',
+		href: 'https://www.zaminmaktabi.uz',
+		logo: '/partners/zamin-maktabi.png',
+		// Round seal: at the default height its lettering is too small to read.
+		scale: 1.35,
+	},
+	{
+		name: 'Turon Odob-Ilm',
+		href: 'https://www.turonodob-ilm.uz',
+		logo: '/partners/turon-odob-ilm.png',
+		scale: 1.3,
+	},
+	{
+		name: 'Gorizont Modern School',
+		href: 'https://gorizont-school.uz',
+		logo: '/partners/gorizont-modern-school.png',
+		// White wordmark; the tile carries the logo's own blue.
+		background: '#013aa2',
+		scale: 1.3,
+	},
+	{
+		name: 'English Life',
+		href: 'https://englishlifeschool.uz',
+		logo: '/partners/english-life.png',
+		// The mark sits on this blue gradient in the school's own artwork.
+		background: 'linear-gradient(30deg, #003169, #1448a0 55%, #2065c0)',
+		scale: 1.2,
+	},
+	{
+		name: 'Karakul International School',
+		href: 'https://kiuschool.uz',
+		logo: '/partners/karakul-international-school.png',
+		scale: 1.35,
+	},
+	{
+		name: 'STEM School',
+		href: 'https://stemschool.uz',
+		// From the school's Telegram channel; the copy on its site is smaller and
+		// misspells "Innovation".
+		logo: '/partners/stem-school.png',
+		scale: 1.35,
+	},
 ];
