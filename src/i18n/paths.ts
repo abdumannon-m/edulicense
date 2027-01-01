@@ -1,24 +1,14 @@
-/** Build paired EN/UZ URLs for hreflang from current pathname. */
-export function localePairUrls(
-	site: URL,
-	pathname: string,
-): { en: string; uz: string } {
+/** Keep both language switches and hreflang links on the same page. */
+export function localePairPaths(pathname: string) {
 	const path = pathname.replace(/\/$/, '') || '/';
-	const isUzRoute = path === '/uz' || path.startsWith('/uz/');
+	const en = path.replace(/^\/uz(?=\/|$)/, '') || '/';
+	return { en, uz: en === '/' ? '/uz' : `/uz${en}` };
+}
 
-	let enPath: string;
-	if (!isUzRoute) {
-		enPath = path === '' ? '/' : path;
-	} else if (path === '/uz') {
-		enPath = '/';
-	} else {
-		enPath = path.slice('/uz'.length) || '/';
-	}
-
-	const uzPath = enPath === '/' ? '/uz' : `/uz${enPath}`;
-
+export function localePairUrls(site: URL, pathname: string) {
+	const paths = localePairPaths(pathname);
 	return {
-		en: new URL(enPath, site).href,
-		uz: new URL(uzPath, site).href,
+		en: new URL(paths.en, site).href,
+		uz: new URL(paths.uz, site).href,
 	};
 }

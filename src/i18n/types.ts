@@ -1,14 +1,5 @@
 export type Locale = 'en' | 'uz';
 
-/** Status of a line on one of the example cards. */
-export type CardState = 'done' | 'active' | 'next' | 'gap';
-
-export interface CardRow {
-	label: string;
-	value: string;
-	state: CardState;
-}
-
 export interface Messages {
 	lang: Locale;
 	ogLocale: string;
@@ -30,40 +21,23 @@ export interface Messages {
 		sections: string;
 	};
 	hero: {
-		title: string;
+		title: string[];
 		subtitle: string;
+	};
+	contact: {
 		cta: string;
-		secondaryCta: string;
 		emailSubject: string;
 		emailBody: string;
 		whatsappPrefill: string;
 	};
-	/** The example licensing roadmap shown under the hero. */
-	roadmap: {
-		title: string;
-		example: string;
-		school: string;
-		progress: string;
-		steps: CardRow[];
-		nextLabel: string;
-		next: string;
-	};
 	how: {
 		heading: string;
 		intro: string;
-		items: Array<{
-			step: string;
-			title: string;
-			body: string;
-			cardTitle: string;
-			rows: CardRow[];
-		}>;
+		items: Array<{ title: string; body: string }>;
 	};
 	services: {
 		heading: string;
-		intro: string;
-		optionTag: string;
-		items: Array<{ title: string; body: string; chips: string[]; option?: boolean }>;
+		items: Array<{ title: string; body: string; art: 'globe' | 'books' | 'bell' | 'diploma' }>;
 	};
 	partners: {
 		heading: string;
@@ -71,7 +45,9 @@ export interface Messages {
 	};
 	stats: {
 		heading: string;
-		items: Array<{ value: string; label: string; body: string }>;
+		institutions: string;
+		regions: string;
+		centres: string;
 	};
 	engagement: {
 		heading: string;
@@ -82,19 +58,8 @@ export interface Messages {
 		heading: string;
 		items: Array<{ question: string; answer: string }>;
 	};
-	cta: {
-		heading: string;
-		sub: string;
-		button: string;
-		secondaryButton: string;
-		emailSubject: string;
-		emailBody: string;
-		whatsappPrefill: string;
-	};
 	footer: {
-		tagline: string;
 		whatsapp: string;
-		email: string;
 		telegram: string;
 		privacy: string;
 		rights: string;
@@ -109,5 +74,4 @@ export interface Messages {
 		body: string;
 		back: string;
 	};
-	stateLabels: Record<CardState, string>;
 }

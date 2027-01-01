@@ -1,30 +1,34 @@
 ---
 import type { Messages } from '../i18n/types';
-import { CONTACT_EMAIL, OFFICE_MAP_URL, telegramEnabled, telegramUrl, whatsappUrl } from '../i18n/contact';
+import { localePairPaths } from '../i18n/paths';
+import { CONTACT_EMAIL, OFFICE_MAP_URL, emailUrl, telegramEnabled, telegramUrl, whatsappUrl } from '../i18n/contact';
 
 interface Props {
 	messages: Messages;
 }
 
 const { messages: m } = Astro.props;
-const wa = whatsappUrl(m.hero.whatsappPrefill);
+const mail = emailUrl(m.contact.emailSubject, m.contact.emailBody);
+const wa = whatsappUrl(m.contact.whatsappPrefill);
 const homePath = m.lang === 'uz' ? '/uz' : '/';
 const privacyPath = m.lang === 'uz' ? '/uz/privacy' : '/privacy';
-const otherHome = m.lang === 'uz' ? '/' : '/uz';
 const otherLang = m.lang === 'uz' ? 'en' : 'uz';
+const otherPath = localePairPaths(Astro.url.pathname)[otherLang];
 const otherLabel = m.lang === 'uz' ? m.nav.switchToEn : m.nav.switchToUz;
 ---
 
-<footer class="footer">
+<footer class="footer" id="contact">
 	<div class="wrap footer__grid">
 		<div class="footer__brand">
-			<a class="nav__brand" href={homePath}><span class="nav__mark" aria-hidden="true"><img src="/logo.png" alt="" width="24" height="24" /></span>{m.brandShort}</a>
-			<p>{m.footer.tagline}</p>
+			<a class="brand" href={homePath}>
+				<img src="/brand/crest.png" alt="" width="256" height="256" />
+				{m.brandShort}
+			</a>
 		</div>
 		<div>
 			<h2 class="footer__label">{m.footer.contactLabel}</h2>
-			<ul role="list">
-				<li><a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></li>
+			<ul class="actions" role="list">
+				<li><a href={mail}>{CONTACT_EMAIL}</a></li>
 				<li><a href={wa} rel="noopener noreferrer" target="_blank">{m.footer.whatsapp}</a></li>
 				{telegramEnabled() && <li><a href={telegramUrl()} rel="noopener noreferrer" target="_blank">{m.footer.telegram}</a></li>}
 			</ul>
@@ -38,7 +42,7 @@ const otherLabel = m.lang === 'uz' ? m.nav.switchToEn : m.nav.switchToUz;
 			<h2 class="footer__label">{m.footer.pagesLabel}</h2>
 			<ul role="list">
 				<li><a href={privacyPath}>{m.footer.privacy}</a></li>
-				<li><a href={otherHome} hreflang={otherLang} lang={otherLang}>{otherLabel}</a></li>
+				<li><a href={otherPath} hreflang={otherLang} lang={otherLang}>{otherLabel}</a></li>
 			</ul>
 		</div>
 	</div>

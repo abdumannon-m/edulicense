@@ -1,0 +1,17 @@
+---
+const paths = {
+	globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M16 12c0 5-2.5 10-4 10s-4-5-4-10 2.5-10 4-10 4 5 4 10Z',
+	plus: 'M12 4v16M4 12h16',
+	whatsapp: 'M2 22l1.42-5.16A9.88 9.88 0 1 1 7.13 20.63L2 22Z',
+};
+interface Props {
+	name: keyof typeof paths;
+}
+const { name } = Astro.props;
+---
+<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+	<path d={paths[name]} />
+	{name === 'whatsapp' && (
+		<path fill="currentColor" stroke="none" d="M8.5 6.6c.35 0 .56.06.73.49l1.04 2.47c.12.32.08.52-.13.82l-.83 1c-.13.16-.16.34-.04.55a8.2 8.2 0 0 0 3.96 3.42c.24.11.41.06.58-.13l1.14-1.39c.18-.24.4-.28.68-.15l2.34 1.12c.36.18.5.25.49.54-.03.89-.3 1.6-.89 2.05-.72.56-1.75.92-2.8.65-4.39-1.04-7.78-4.66-8.6-7.38-.42-1.4.01-2.85 1.06-3.8.27-.22.53-.26 1.27-.26Z" />
+	)}
+</svg>

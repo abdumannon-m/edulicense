@@ -1,6 +1,7 @@
 ---
 import type { Messages } from '../i18n/types';
 import { localePairUrls } from '../i18n/paths';
+import '@fontsource-variable/dm-sans/standard.css';
 import '../styles/global.css';
 
 interface Props {
@@ -20,8 +21,7 @@ const canonicalUrl = new URL(Astro.url.pathname, site).href;
 const { en: urlEn, uz: urlUz } = localePairUrls(site, Astro.url.pathname);
 const defaultLocaleUrl = new URL('/', site).href;
 
-const ogImage =
-	'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=1200&q=80';
+const ogImage = new URL('/campus.webp', site).href;
 ---
 
 <!doctype html>
@@ -46,14 +46,10 @@ const ogImage =
 		<meta name="twitter:title" content={title} />
 		<meta name="twitter:description" content={description} />
 		<meta name="twitter:image" content={ogImage} />
-		<link rel="icon" type="image/png" href="/favicon.png" />
-		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-		<link rel="preconnect" href="https://fonts.googleapis.com" />
-		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-		<link
-			rel="stylesheet"
-			href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap"
-		/>
+		<link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48 64x64" href="/favicon.ico?v=crest-1" />
+		<link rel="icon" type="image/png" sizes="32x32" href="/favicon.png?v=crest-1" />
+		<link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg?v=crest-1" />
+		<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=crest-1" />
 	</head>
 	<body>
 		<a class="skip-link" href="#main">{messages.lang === 'uz' ? 'Asosiy tarkibga' : 'Skip to content'}</a>

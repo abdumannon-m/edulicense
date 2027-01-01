@@ -1,0 +1,23 @@
+---
+import type { Messages } from '../i18n/types';
+import { PARTNERS } from '../data/partners';
+
+interface Props {
+	stats: Messages['stats'];
+}
+const { stats } = Astro.props;
+const figures = [
+	{ label: stats.institutions, value: '24+' },
+	{ label: stats.regions, value: 7 },
+	{ label: stats.centres, value: PARTNERS.length },
+];
+---
+
+<dl class="wrap stats" aria-label={stats.heading}>
+	{figures.map(({ label, value }) => (
+		<div class="stat">
+			<dt>{label}</dt>
+			<dd class="stat__value">{value}</dd>
+		</div>
+	))}
+</dl>

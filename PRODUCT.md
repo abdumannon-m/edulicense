@@ -11,7 +11,7 @@ Founders and leadership teams of private schools, universities and education gro
 - Private admin (Go templates, `pkg/templates/`). Mode: Operate.
 
 ## Proof we can state
-From the production database, October 2026: 24 institutions advised across 6 regions (Tashkent, Bukhara, Andijan, Fergana, Samarkand, Kashkadarya); 4 schools taken to the official SAT test centre list; partner institutions listed in `src/data/partners.ts`.
+At least 24 institutions have been advised, based on the October 2026 total. Application records cover seven regions (Tashkent, Bukhara, Andijan, Fergana, Namangan, Samarkand and Kashkadarya). Each partner logo in `src/data/partners.ts` represents one SAT test centre. The public count comes from that list.
 
 ## Constraints
 - No guarantee of a licence: exam boards and programme bodies decide.

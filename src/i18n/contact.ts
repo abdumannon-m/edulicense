@@ -47,5 +47,6 @@ export function emailUrl(subject: string, body = ''): string {
 	if (body) {
 		params.set('body', body);
 	}
-	return `mailto:${CONTACT_EMAIL}?${params.toString()}`;
+	// Mail clients expect percent-encoded spaces in the subject and body.
+	return `mailto:${CONTACT_EMAIL}?${params.toString().replace(/\+/g, '%20')}`;
 }

@@ -1,0 +1,19 @@
+---
+import { emailUrl, whatsappUrl } from '../i18n/contact';
+import type { Messages } from '../i18n/types';
+import Icon from './Icon.astro';
+
+interface Props {
+	contact: Messages['contact'];
+}
+const { contact } = Astro.props;
+---
+
+<div class="actions">
+	<a class="btn" href={emailUrl(contact.emailSubject, contact.emailBody)}>
+		{contact.cta}
+	</a>
+	<a class="btn btn--outline" href={whatsappUrl(contact.whatsappPrefill)} rel="noopener noreferrer" target="_blank">
+		<Icon name="whatsapp" /> WhatsApp
+	</a>
+</div>
